@@ -1,0 +1,204 @@
+{
+    "_comment": "DO NOT EDIT: FILE GENERATED AUTOMATICALLY BY PTERODACTYL PANEL - PTERODACTYL.IO",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-11-28T12:00:00+00:00",
+    "name": "Windrose",
+    "author": "contact@nimauria.co.uk",
+    "description": "Windrose is a co-op PvE pirate survival game - fight on land and sea, build, craft and explore a vast open world with soulslike combat and naval battles. This Nimauria Hosting egg installs the Windows dedicated server with SteamCMD and runs it under Wine, with automatic updates on start, invite-code or direct-IP connections, optional password protection, graceful saving on stop and lean backups. Recommended: 8 GB RAM (2 players), 12 GB (4), 16 GB (up to 10); ~35 GB SSD.",
+    "features": [
+        "steam_disk_space"
+    ],
+    "docker_images": {
+        "Wine (latest)": "ghcr.io/ptero-eggs/yolks:wine_latest"
+    },
+    "file_denylist": [],
+    "startup": "if [ ! -s R5/ServerDescription.json ]; then rm -f R5/ServerDescription.json; fi; wine R5/Binaries/Win64/WindroseServer-Win64-Shipping.exe -log & GAME_PID=$!; trap 'kill -INT $GAME_PID 2>/dev/null' INT TERM; tail -n 0 -F R5/Saved/Logs/R5.log --pid=$GAME_PID 2>/dev/null & while kill -0 $GAME_PID 2>/dev/null; do wait $GAME_PID; done",
+    "config": {
+        "files": "{\n    \"R5/ServerDescription.json\": {\n        \"parser\": \"json\",\n        \"find\": {\n            \"ServerDescription_Persistent.ServerName\": \"{{server.build.env.SERVER_NAME}}\",\n            \"ServerDescription_Persistent.InviteCode\": \"{{server.build.env.INVITE_CODE}}\",\n            \"ServerDescription_Persistent.MaxPlayerCount\": \"{{server.build.env.MAX_PLAYERS}}\",\n            \"ServerDescription_Persistent.IsPasswordProtected\": \"{{server.build.env.IS_PASSWORD_PROTECTED}}\",\n            \"ServerDescription_Persistent.Password\": \"{{server.build.env.SERVER_PASSWORD}}\",\n            \"ServerDescription_Persistent.UserSelectedRegion\": \"{{server.build.env.USER_SELECTED_REGION}}\",\n            \"ServerDescription_Persistent.UseDirectConnection\": \"{{server.build.env.USE_DIRECT_CONNECTION}}\",\n            \"ServerDescription_Persistent.DirectConnectionServerAddress\": \"{{server.build.default.ip}}\",\n            \"ServerDescription_Persistent.DirectConnectionServerPort\": \"{{server.build.default.port}}\",\n            \"ServerDescription_Persistent.DirectConnectionProxyAddress\": \"{{server.build.env.DIRECT_CONNECTION_PROXY_ADDRESS}}\"\n        }\n    }\n}",
+        "startup": "{\n    \"done\": \"UEngine::LoadMap Load map complete\"\n}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\n# =========================================================\n# Nimauria Hosting - Windrose Dedicated Server installer\n# ---------------------------------------------------------\n# Installs the Windows server build with SteamCMD (it runs\n# under Wine). Safe to re-run: it validates game files and\n# never touches your worlds or ServerDescription.json.\n# =========================================================\nset -euo pipefail\n\nSERVER_DIR=/mnt/server\nAPP_ID=\"${SRCDS_APPID:-4129620}\"\nSERVER_EXE=\"R5/Binaries/Win64/WindroseServer-Win64-Shipping.exe\"\n\necho \"=========================================================\"\necho \"   Nimauria Hosting - Windrose Dedicated Server\"\necho \"=========================================================\"\n\nif [ -z \"${STEAM_USER:-}\" ] || [ \"${STEAM_USER}\" = \"anonymous\" ]; then\n    echo \"Using anonymous Steam login.\"\n    LOGIN=(+login anonymous)\nelse\n    echo \"Using Steam login: ${STEAM_USER}\"\n    LOGIN=(+login \"${STEAM_USER}\" \"${STEAM_PASS:-}\")\n    [ -n \"${STEAM_AUTH:-}\" ] && LOGIN+=(\"${STEAM_AUTH}\")\nfi\n\necho \"[1/4] Installing SteamCMD...\"\nmkdir -p \"${SERVER_DIR}/steamcmd\" \"${SERVER_DIR}/steamapps\"\ncurl -fsSL -o /tmp/steamcmd.tar.gz https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz\ntar -xzf /tmp/steamcmd.tar.gz -C \"${SERVER_DIR}/steamcmd\"\ncd \"${SERVER_DIR}/steamcmd\"\nexport HOME=\"${SERVER_DIR}\"\n\necho \"[2/4] Downloading Windrose Dedicated Server (App ID ${APP_ID})...\"\nfor attempt in 1 2 3; do\n    if ./steamcmd.sh +force_install_dir \"${SERVER_DIR}\" \"${LOGIN[@]}\" \\\n        +@sSteamCmdForcePlatformType windows +app_update \"${APP_ID}\" validate +quit \\\n        && [ -f \"${SERVER_DIR}/${SERVER_EXE}\" ]; then\n        break\n    fi\n    [ \"$attempt\" = 3 ] && { echo \"ERROR: SteamCMD could not install the server after 3 attempts.\"; exit 1; }\n    echo \"SteamCMD did not finish - retrying (${attempt}/3)...\"\n    sleep 5\ndone\n\necho \"[3/4] Installing Steam client libraries...\"\nmkdir -p \"${SERVER_DIR}/.steam/sdk32\" \"${SERVER_DIR}/.steam/sdk64\"\ncp -f linux32/steamclient.so \"${SERVER_DIR}/.steam/sdk32/steamclient.so\"\ncp -f linux64/steamclient.so \"${SERVER_DIR}/.steam/sdk64/steamclient.so\"\n\necho \"[4/4] Writing backup rules...\"\nif [ ! -f \"${SERVER_DIR}/.pteroignore\" ]; then\n    cat > \"${SERVER_DIR}/.pteroignore\" <<'IGNORE'\n# Nimauria: excluded from panel backups.\n# Game files are re-downloaded by Settings > Reinstall Server after a restore;\n# your worlds (R5/Saved) and ServerDescription.json are always backed up.\nsteamcmd/\nsteamapps/\n.steam/\n.wine/\nEngine/\nR5/Binaries/\nR5/Content/\nR5/Plugins/\nR5/Saved/Logs/\nR5/Saved/Crashes/\nIGNORE\nfi\n\necho \"=========================================================\"\necho \"   Installation complete\"\necho \"   The first start generates R5/ServerDescription.json;\"\necho \"   panel settings are applied from the second start on.\"\necho \"=========================================================\"\n",
+            "container": "ghcr.io/ptero-eggs/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Server Name",
+            "description": "Display name of your server - helps players confirm they are joining the right one.",
+            "env_variable": "SERVER_NAME",
+            "default_value": "Windrose Server",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Invite Code",
+            "description": "Code players use to join (6-32 letters and numbers, case-sensitive). Leave blank to keep the code the server generated.",
+            "env_variable": "INVITE_CODE",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|regex:/^[A-Za-z0-9]{6,32}$/",
+            "field_type": "text"
+        },
+        {
+            "name": "Max Players",
+            "description": "Maximum players online at once. Up to 4 is recommended for the smoothest performance.",
+            "env_variable": "MAX_PLAYERS",
+            "default_value": "4",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|between:1,32",
+            "field_type": "text"
+        },
+        {
+            "name": "Enable Password",
+            "description": "Require a password to join (true/false).",
+            "env_variable": "IS_PASSWORD_PROTECTED",
+            "default_value": "false",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:true,false",
+            "field_type": "text"
+        },
+        {
+            "name": "Server Password",
+            "description": "Password required to join when Enable Password is true.",
+            "env_variable": "SERVER_PASSWORD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:32",
+            "field_type": "text"
+        },
+        {
+            "name": "Use Direct IP Connection",
+            "description": "Let players connect with IP:port instead of an invite code (true/false). Needs the game port reachable from the internet.",
+            "env_variable": "USE_DIRECT_CONNECTION",
+            "default_value": "false",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:true,false",
+            "field_type": "text"
+        },
+        {
+            "name": "Server Region",
+            "description": "Connectivity region for invite-code mode. Leave blank for automatic selection.",
+            "env_variable": "USER_SELECTED_REGION",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|in:auto,eu,na,asia",
+            "field_type": "text"
+        },
+        {
+            "name": "Auto Update",
+            "description": "Check Steam for server updates on every start (1 = on, 0 = off).",
+            "env_variable": "AUTO_UPDATE",
+            "default_value": "1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|boolean",
+            "field_type": "text"
+        },
+        {
+            "name": "Bind Address",
+            "description": "Proxy/bind address used in Direct IP mode. Leave as 0.0.0.0 unless your network needs otherwise.",
+            "env_variable": "DIRECT_CONNECTION_PROXY_ADDRESS",
+            "default_value": "0.0.0.0",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "required|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Steam App ID",
+            "description": "Steam application ID of the Windrose Dedicated Server.",
+            "env_variable": "SRCDS_APPID",
+            "default_value": "4129620",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "required|string|in:4129620",
+            "field_type": "text"
+        },
+        {
+            "name": "Windows Install",
+            "description": "Tells SteamCMD to download the Windows build (the only build available). Must be 1.",
+            "env_variable": "WINDOWS_INSTALL",
+            "default_value": "1",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "required|string|in:1",
+            "field_type": "text"
+        },
+        {
+            "name": "Steam Username",
+            "description": "Steam account for SteamCMD. anonymous works for this server.",
+            "env_variable": "STEAM_USER",
+            "default_value": "anonymous",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "nullable|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Steam Password",
+            "description": "Steam password - only needed for a non-anonymous login.",
+            "env_variable": "STEAM_PASS",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "nullable|string|max:128",
+            "field_type": "text"
+        },
+        {
+            "name": "Steam Guard Code",
+            "description": "Steam Guard code - only needed for a non-anonymous login.",
+            "env_variable": "STEAM_AUTH",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "nullable|string|max:32",
+            "field_type": "text"
+        },
+        {
+            "name": "Winetricks Packages",
+            "description": "Windows runtime components installed into the Wine prefix on start.",
+            "env_variable": "WINETRICKS_RUN",
+            "default_value": "vcrun2022",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "required|string|max:100",
+            "field_type": "text"
+        },
+        {
+            "name": "Wine Architecture",
+            "description": "Wine prefix architecture. Do not change.",
+            "env_variable": "WINEARCH",
+            "default_value": "win64",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "required|string|in:win64",
+            "field_type": "text"
+        },
+        {
+            "name": "Wine Debug",
+            "description": "Wine debug output. -all keeps the console clean.",
+            "env_variable": "WINEDEBUG",
+            "default_value": "-all",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "required|string|max:50",
+            "field_type": "text"
+        }
+    ]
+}

@@ -1,0 +1,31 @@
+name: Validate eggs
+
+on:
+  push:
+    paths: ["eggs/**", "tools/**", ".github/workflows/validate-eggs.yml"]
+  pull_request:
+    paths: ["eggs/**", "tools/**", ".github/workflows/validate-eggs.yml"]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Validate egg structure
+        run: node tools/validate-eggs.mjs eggs
+
+      - name: Lint install scripts
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/egg-scripts
+          for egg in $(find eggs -name 'egg-*.json'); do
+            name=$(basename "$egg" .json)
+            node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).scripts.installation.script)' "$egg" > "/tmp/egg-scripts/$name.sh"
+          done
+          for s in /tmp/egg-scripts/*.sh; do bash -n "$s"; done
+          shellcheck --severity=error /tmp/egg-scripts/*.sh

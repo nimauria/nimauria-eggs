@@ -1,0 +1,244 @@
+{
+    "_comment": "DO NOT EDIT: FILE GENERATED AUTOMATICALLY BY PTERODACTYL PANEL - PTERODACTYL.IO",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-11-28T12:00:00+00:00",
+    "name": "The Lord of the Rings: Return to Moria",
+    "author": "contact@nimauria.co.uk",
+    "description": "The only survival crafting game set in the Fourth Age of Middle-earth. Reclaim the Dwarven homeland of Moria - explore, craft and build in procedurally generated worlds, solo or in co-op for up to 8 players. This Nimauria Hosting egg installs the Windows dedicated server with SteamCMD and runs it under Wine, with automatic updates on start, full world and difficulty configuration from the panel, live log streaming, graceful saving on stop and lean backups.",
+    "features": [
+        "steam_disk_space"
+    ],
+    "docker_images": {
+        "Wine (latest)": "ghcr.io/ptero-eggs/yolks:wine_latest"
+    },
+    "file_denylist": [],
+    "startup": "wine ./Moria/Binaries/Win64/MoriaServer-Win64-Shipping.exe -log & GAME_PID=$!; trap 'kill -INT $GAME_PID 2>/dev/null' INT TERM; tail -n 0 -F ./Moria/Saved/Logs/Moria.log --pid=$GAME_PID 2>/dev/null & while kill -0 $GAME_PID 2>/dev/null; do wait $GAME_PID; done",
+    "config": {
+        "files": "{\n    \"MoriaServerConfig.ini\": {\n        \"parser\": \"ini\",\n        \"find\": {\n            \"Host.ListenPort\": \"{{server.build.default.port}}\",\n            \"Main.OptionalPassword\": \"{{server.build.env.SERVER_PASSWORD}}\",\n            \"World.Name\": \"\\\"{{server.build.env.WORLD_NAME}}\\\"\",\n            \"[World.Create].Type\": \"{{server.build.env.WORLD_TYPE}}\",\n            \"[World.Create].Difficulty.Preset\": \"{{server.build.env.DIFFICULTY_PRESET}}\",\n            \"[World.Create].Difficulty.Custom.CombatDifficulty\": \"{{server.build.env.CUSTOM_COMBAT_DIFFICULTY}}\",\n            \"[World.Create].Difficulty.Custom.EnemyAggression\": \"{{server.build.env.CUSTOM_ENEMY_AGGRESSION}}\",\n            \"[World.Create].Difficulty.Custom.SurvivalDifficulty\": \"{{server.build.env.CUSTOM_SURVIVAL_DIFFICULTY}}\",\n            \"[World.Create].Difficulty.Custom.MiningDrops\": \"{{server.build.env.CUSTOM_MINING_DROPS}}\",\n            \"[World.Create].Difficulty.Custom.WorldDrops\": \"{{server.build.env.CUSTOM_WORLD_DROPS}}\",\n            \"[World.Create].Difficulty.Custom.HordeFrequency\": \"{{server.build.env.CUSTOM_HORDE_FREQUENCY}}\",\n            \"[World.Create].Difficulty.Custom.PatrolFrequency\": \"{{server.build.env.CUSTOM_PATROL_FREQUENCY}}\",\n            \"[World.Create].OptionalDLC.Array\": \"{{server.build.env.OPTIONAL_DLC}}\",\n            \"[World.Create].UpgradeOptionalDLC.Array\": \"{{server.build.env.UPGRADE_OPTIONAL_DLC}}\"\n        }\n    }\n}",
+        "startup": "{\n    \"done\": \"created session query id:\"\n}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\n# =========================================================\n# Nimauria Hosting - The Lord of the Rings: Return to Moria\n# Dedicated Server installer\n# ---------------------------------------------------------\n# Installs the Windows server build with SteamCMD (it runs\n# under Wine). Safe to re-run: it validates game files and\n# never touches your worlds or MoriaServerConfig.ini.\n# =========================================================\nset -euo pipefail\n\nSERVER_DIR=/mnt/server\nAPP_ID=\"${SRCDS_APPID:-3349480}\"\nSERVER_EXE=\"Moria/Binaries/Win64/MoriaServer-Win64-Shipping.exe\"\n\necho \"=========================================================\"\necho \"   Nimauria Hosting - Return to Moria Dedicated Server\"\necho \"=========================================================\"\n\nif [ -z \"${STEAM_USER:-}\" ] || [ \"${STEAM_USER}\" = \"anonymous\" ]; then\n    echo \"Using anonymous Steam login.\"\n    LOGIN=(+login anonymous)\nelse\n    echo \"Using Steam login: ${STEAM_USER}\"\n    LOGIN=(+login \"${STEAM_USER}\" \"${STEAM_PASS:-}\")\n    [ -n \"${STEAM_AUTH:-}\" ] && LOGIN+=(\"${STEAM_AUTH}\")\nfi\n\necho \"[1/4] Installing SteamCMD...\"\nmkdir -p \"${SERVER_DIR}/steamcmd\" \"${SERVER_DIR}/steamapps\"\ncurl -fsSL -o /tmp/steamcmd.tar.gz https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz\ntar -xzf /tmp/steamcmd.tar.gz -C \"${SERVER_DIR}/steamcmd\"\ncd \"${SERVER_DIR}/steamcmd\"\nexport HOME=\"${SERVER_DIR}\"\n\necho \"[2/4] Downloading Return to Moria Dedicated Server (App ID ${APP_ID})...\"\nfor attempt in 1 2 3; do\n    if ./steamcmd.sh +force_install_dir \"${SERVER_DIR}\" \"${LOGIN[@]}\" \\\n        +@sSteamCmdForcePlatformType windows +app_update \"${APP_ID}\" validate +quit \\\n        && [ -f \"${SERVER_DIR}/${SERVER_EXE}\" ]; then\n        break\n    fi\n    [ \"$attempt\" = 3 ] && { echo \"ERROR: SteamCMD could not install the server after 3 attempts.\"; exit 1; }\n    echo \"SteamCMD did not finish - retrying (${attempt}/3)...\"\n    sleep 5\ndone\n\necho \"[3/4] Installing Steam client libraries...\"\nmkdir -p \"${SERVER_DIR}/.steam/sdk32\" \"${SERVER_DIR}/.steam/sdk64\"\ncp -f linux32/steamclient.so \"${SERVER_DIR}/.steam/sdk32/steamclient.so\"\ncp -f linux64/steamclient.so \"${SERVER_DIR}/.steam/sdk64/steamclient.so\"\n\necho \"[4/4] Writing backup rules...\"\nif [ ! -f \"${SERVER_DIR}/.pteroignore\" ]; then\n    cat > \"${SERVER_DIR}/.pteroignore\" <<'IGNORE'\n# Nimauria: excluded from panel backups.\n# Game files are re-downloaded by Settings > Reinstall Server after a restore;\n# your worlds (Moria/Saved) and MoriaServerConfig.ini are always backed up.\nsteamcmd/\nsteamapps/\n.steam/\n.wine/\nEngine/\nMoria/Binaries/\nMoria/Content/\nMoria/Plugins/\nMoria/Saved/Logs/\nMoria/Saved/Crashes/\n*.tmp\nIGNORE\nfi\n\necho \"=========================================================\"\necho \"   Installation complete\"\necho \"=========================================================\"\n",
+            "container": "ghcr.io/ptero-eggs/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "World Name",
+            "description": "Name of the world save to load or create. A new world is generated if it does not exist.",
+            "env_variable": "WORLD_NAME",
+            "default_value": "MoriaServer",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:80",
+            "field_type": "text"
+        },
+        {
+            "name": "Server Password",
+            "description": "Optional password required to join (case-sensitive). Leave blank for no password.",
+            "env_variable": "SERVER_PASSWORD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:20",
+            "field_type": "text"
+        },
+        {
+            "name": "World Type",
+            "description": "Generation mode for new worlds: campaign (story) or sandbox.",
+            "env_variable": "WORLD_TYPE",
+            "default_value": "campaign",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:campaign,sandbox",
+            "field_type": "text"
+        },
+        {
+            "name": "Difficulty Preset",
+            "description": "Overall difficulty for new worlds. Choose custom to use the Custom settings below.",
+            "env_variable": "DIFFICULTY_PRESET",
+            "default_value": "normal",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:story,solo,normal,hard,custom",
+            "field_type": "text"
+        },
+        {
+            "name": "Custom Combat Difficulty",
+            "description": "Enemy damage and health (custom preset only).",
+            "env_variable": "CUSTOM_COMBAT_DIFFICULTY",
+            "default_value": "default",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:verylow,low,default,high,veryhigh",
+            "field_type": "text"
+        },
+        {
+            "name": "Custom Enemy Aggression",
+            "description": "How aggressive enemies are (custom preset only).",
+            "env_variable": "CUSTOM_ENEMY_AGGRESSION",
+            "default_value": "default",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:verylow,low,default,high,veryhigh",
+            "field_type": "text"
+        },
+        {
+            "name": "Custom Survival Difficulty",
+            "description": "Hunger, fatigue and other survival pressure (custom preset only).",
+            "env_variable": "CUSTOM_SURVIVAL_DIFFICULTY",
+            "default_value": "default",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:verylow,low,default,high,veryhigh",
+            "field_type": "text"
+        },
+        {
+            "name": "Custom Mining Drops",
+            "description": "Ore yield from mining veins (custom preset only).",
+            "env_variable": "CUSTOM_MINING_DROPS",
+            "default_value": "default",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:verylow,low,default,high,veryhigh",
+            "field_type": "text"
+        },
+        {
+            "name": "Custom World Drops",
+            "description": "Loot from enemies and the world (custom preset only).",
+            "env_variable": "CUSTOM_WORLD_DROPS",
+            "default_value": "default",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:verylow,low,default,high,veryhigh",
+            "field_type": "text"
+        },
+        {
+            "name": "Custom Horde Frequency",
+            "description": "How often noise triggers a horde (custom preset only).",
+            "env_variable": "CUSTOM_HORDE_FREQUENCY",
+            "default_value": "default",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:verylow,low,default,high,veryhigh",
+            "field_type": "text"
+        },
+        {
+            "name": "Custom Patrol Frequency",
+            "description": "How often enemy patrols spawn (custom preset only).",
+            "env_variable": "CUSTOM_PATROL_FREQUENCY",
+            "default_value": "default",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:verylow,low,default,high,veryhigh",
+            "field_type": "text"
+        },
+        {
+            "name": "Optional DLC",
+            "description": "DLC content enabled on newly created worlds. Leave blank for none.",
+            "env_variable": "OPTIONAL_DLC",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|in:DurinsFolk",
+            "field_type": "text"
+        },
+        {
+            "name": "Upgrade Existing World DLC",
+            "description": "DLC content added to an existing world when it is loaded. Leave blank for none.",
+            "env_variable": "UPGRADE_OPTIONAL_DLC",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|in:DurinsFolk",
+            "field_type": "text"
+        },
+        {
+            "name": "Auto Update",
+            "description": "Check Steam for server updates on every start (1 = on, 0 = off).",
+            "env_variable": "AUTO_UPDATE",
+            "default_value": "1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|boolean",
+            "field_type": "text"
+        },
+        {
+            "name": "Steam App ID",
+            "description": "Steam application ID of the Return to Moria Dedicated Server.",
+            "env_variable": "SRCDS_APPID",
+            "default_value": "3349480",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "required|string|in:3349480",
+            "field_type": "text"
+        },
+        {
+            "name": "Windows Install",
+            "description": "Tells SteamCMD to download the Windows build (the only build available). Must be 1.",
+            "env_variable": "WINDOWS_INSTALL",
+            "default_value": "1",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "required|string|in:1",
+            "field_type": "text"
+        },
+        {
+            "name": "Steam Username",
+            "description": "Steam account for SteamCMD. anonymous works for this server.",
+            "env_variable": "STEAM_USER",
+            "default_value": "anonymous",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "nullable|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Steam Password",
+            "description": "Steam password - only needed for a non-anonymous login.",
+            "env_variable": "STEAM_PASS",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "nullable|string|max:128",
+            "field_type": "text"
+        },
+        {
+            "name": "Steam Guard Code",
+            "description": "Steam Guard code - only needed for a non-anonymous login.",
+            "env_variable": "STEAM_AUTH",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "nullable|string|max:32",
+            "field_type": "text"
+        },
+        {
+            "name": "Winetricks Packages",
+            "description": "Windows runtime components installed into the Wine prefix on start.",
+            "env_variable": "WINETRICKS_RUN",
+            "default_value": "vcrun2022",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "required|string|max:100",
+            "field_type": "text"
+        },
+        {
+            "name": "Wine Debug",
+            "description": "Wine debug output. -all keeps the console clean.",
+            "env_variable": "WINEDEBUG",
+            "default_value": "-all",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "required|string|max:50",
+            "field_type": "text"
+        }
+    ]
+}

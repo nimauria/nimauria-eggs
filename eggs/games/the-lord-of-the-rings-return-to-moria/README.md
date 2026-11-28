@@ -1,158 +1,105 @@
-# 🏔️ The Lord of the Rings: Return to Moria — Pterodactyl Egg
+# 🏔️ The Lord of the Rings: Return to Moria — Dedicated Server
 
-A fully configured **Pterodactyl egg** for hosting a dedicated server for
-**The Lord of the Rings: Return to Moria** using Wine.
+The only survival crafting game set in the Fourth Age of Middle-earth. Reclaim the Dwarven homeland of Moria — explore, craft and build in procedurally generated worlds, solo or in co-op for up to 8 players.
 
-This egg installs and runs the official Windows dedicated server build via SteamCMD, with configurable world settings and automatic log streaming.
-
----
-
-## 📦 Features
-
-* Automated installation via SteamCMD
-* Supports **anonymous or authenticated Steam login**
-* Runs Windows server build via **Wine**
-* Real-time log output in Pterodactyl panel
-* Fully configurable world generation & difficulty
-* Optional auto-update system
-* Optimised `.pteroignore` for faster backups
+| | |
+| --- | --- |
+| **Category** | Game |
+| **Runtime image** | `ghcr.io/ptero-eggs/yolks:wine_latest` |
+| **Steam App ID** | `3349480` (anonymous download) |
+| **Port** | Primary allocation (default 7777) |
+| **Recommended** | 8 GB RAM, 20 GB SSD |
+| **Egg file** | [`egg-the-lord-of-the-rings-return-to-moria.json`](./egg-the-lord-of-the-rings-return-to-moria.json) |
 
 ---
 
-## ⚙️ Requirements
+## ✨ Features
 
-* Pterodactyl Panel (latest recommended)
-* Wings node with Docker support
-* Network access to Steam servers
-
-**Docker Image:**
-`ghcr.io/ptero-eggs/yolks:wine_latest`
-
----
-
-## 🚀 Installation
-
-1. Import the egg JSON into your Pterodactyl panel
-2. Create a new server using this egg
-3. Configure environment variables
-4. Start the server — installation runs automatically
+- SteamCMD install with retries and a check that the server actually installed
+- **Automatic updates on every start** (toggle with *Auto Update*)
+- Runs the Windows server under Wine — no native Linux build exists
+- World name, password, world type, difficulty presets and every custom difficulty slider from the panel
+- DLC selection for new and existing worlds
+- **Graceful stop** — the stop signal is forwarded to the game so the world saves
+- Live log streaming into the panel console
+- **Lean backups** — worlds and config only; game files are restored by *Reinstall Server*
 
 ---
 
-## 🔧 Configuration
+## 📦 Installation
 
-The server is configured through `MoriaServerConfig.ini`, automatically updated using environment variables.
-
-### 🌍 Core Settings
-
-| Variable          | Description                       |
-| ----------------- | --------------------------------- |
-| WORLD_NAME        | Name of the world save            |
-| SERVER_PASSWORD   | Optional password for joining     |
-| WORLD_TYPE        | campaign or sandbox               |
-| DIFFICULTY_PRESET | story, solo, normal, hard, custom |
+1. Import the egg JSON. On 2.0, tag it `games`.
+2. Create a server with one allocation and configure the variables.
+3. Start it — world settings are used when the world is first created.
 
 ---
 
-### ⚔️ Custom Difficulty (preset = custom)
+## 🔧 Variables
 
-| Variable                   | Options            |
-| -------------------------- | ------------------ |
-| CUSTOM_COMBAT_DIFFICULTY   | verylow → veryhigh |
-| CUSTOM_ENEMY_AGGRESSION    | verylow → veryhigh |
-| CUSTOM_SURVIVAL_DIFFICULTY | verylow → veryhigh |
-| CUSTOM_MINING_DROPS        | verylow → veryhigh |
-| CUSTOM_WORLD_DROPS         | verylow → veryhigh |
-| CUSTOM_HORDE_FREQUENCY     | verylow → veryhigh |
-| CUSTOM_PATROL_FREQUENCY    | verylow → veryhigh |
+### Core
 
----
+| Variable | Env | Default | Description |
+| --- | --- | --- | --- |
+| World Name | `WORLD_NAME` | `MoriaServer` | Save to load or create |
+| Server Password | `SERVER_PASSWORD` | *(blank)* | Optional, case-sensitive |
+| World Type | `WORLD_TYPE` | `campaign` | `campaign` or `sandbox` |
+| Difficulty Preset | `DIFFICULTY_PRESET` | `normal` | `story`, `solo`, `normal`, `hard`, `custom` |
+| Auto Update | `AUTO_UPDATE` | `1` | Update from Steam on every start |
 
-### 🧩 DLC Options
+### Custom difficulty (preset = `custom`)
 
-| Variable             | Description                  |
-| -------------------- | ---------------------------- |
-| OPTIONAL_DLC         | Enable DLC on new worlds     |
-| UPGRADE_OPTIONAL_DLC | Apply DLC to existing worlds |
+Each accepts `verylow`, `low`, `default`, `high`, `veryhigh`:
 
----
+| Variable | Env |
+| --- | --- |
+| Combat Difficulty | `CUSTOM_COMBAT_DIFFICULTY` |
+| Enemy Aggression | `CUSTOM_ENEMY_AGGRESSION` |
+| Survival Difficulty | `CUSTOM_SURVIVAL_DIFFICULTY` |
+| Mining Drops | `CUSTOM_MINING_DROPS` |
+| World Drops | `CUSTOM_WORLD_DROPS` |
+| Horde Frequency | `CUSTOM_HORDE_FREQUENCY` |
+| Patrol Frequency | `CUSTOM_PATROL_FREQUENCY` |
 
-### 🔄 Update Control
+### DLC
 
-| Variable    | Description   |
-| ----------- | ------------- |
-| AUTO_UPDATE | true or false |
-
----
-
-## 🖥️ Startup Behaviour
-
-```bash
-wine ./Moria/Binaries/Win64/MoriaServer-Win64-Shipping.exe -log
-```
-
-* Waits for log file creation
-* Streams logs to panel
-* Falls back gracefully if logs are missing
+| Variable | Env | Description |
+| --- | --- | --- |
+| Optional DLC | `OPTIONAL_DLC` | `DurinsFolk` or blank — enabled on new worlds |
+| Upgrade Existing World DLC | `UPGRADE_OPTIONAL_DLC` | `DurinsFolk` or blank — added to an existing world |
 
 ---
 
-## 📁 File Structure
+## 📁 File structure
 
-```
-/mnt/server
+```text
+/home/container
 ├── Moria/
+│   ├── Binaries/Win64/MoriaServer-Win64-Shipping.exe
+│   └── Saved/            ← worlds and logs
+├── MoriaServerConfig.ini ← updated from the panel on every start
 ├── steamcmd/
-├── steamapps/
-├── .steam/
-└── MoriaServerConfig.ini
+└── .pteroignore
 ```
 
 ---
 
-## 🛠️ Installation Details
+## ⬆️ Upgrading from the previous Nimauria egg
 
-* Steam App ID: `3349480`
-* Forces Windows platform via SteamCMD
-* Installs required Steam libraries (`steamclient.so`)
-* Wine compatibility via:
-
-  ```
-  WINETRICKS_RUN=vcrun2022
-  ```
+After *Update From File*: set **Auto Update** to `1` on existing servers (the old `true`/`false` values never triggered updates), and clear the DLC variables if they were `none`. Then run *Reinstall Server* once.
 
 ---
 
-## ⚠️ Notes
+## 🧰 Troubleshooting
 
-* Requires Wine (no native Linux server available)
-* First startup may take longer due to installation
-* World settings apply only when generating a new world
-
----
-
-## 🐛 Troubleshooting
-
-### Server not starting
-
-* Check console logs
-* Ensure port 7777 is open
-* Verify Docker image is available
-
-### No logs appearing
-
-* Wait up to 20 seconds for log creation
-* Server will still run without log streaming
+| Symptom | Fix |
+| --- | --- |
+| Server not starting | Check the console; make sure the port is reachable and the image pulled |
+| No logs appearing | Logs stream once `Moria/Saved/Logs/Moria.log` exists — usually within 20 seconds |
+| World settings ignored | Type, difficulty and DLC only apply when a world is created — use a new World Name |
+| Install ended early | SteamCMD is retried 3 times; just reinstall |
 
 ---
 
-## 📜 License
+## 🏗️ Part of Nimauria Eggs
 
-Provided as-is. Game assets belong to their respective owners.
-
----
-
-## ✨ Credits
-
-* Author: Nimauria
-* Platform: Pterodactyl Panel
+Production-grade Pterodactyl eggs by [Nimauria Hosting](https://hosting.nimauria.co.uk). MIT licensed — see [`LICENSE`](../../../LICENSE). Game assets belong to their respective owners.
